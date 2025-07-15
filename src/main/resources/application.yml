@@ -36,7 +36,7 @@ logging:
   file:
     name: app.log
   level:
-    root: warn #trace, debug, info, warn, error
+    root: DEBUG #trace, debug, info, warn, error
     io:
       github:
         spring:
@@ -44,7 +44,9 @@ logging:
             controller: info
     org:
       springframework:
-        web: debug
+        web: DEBUG
+      hibernate:
+        SQL: DEBUG
 
 management:
   #server:
@@ -53,6 +55,29 @@ management:
     web:
       exposure:
         include: '*'
+
+---
+spring:
+  config:
+    activate:
+      on-profile: production
+  datasource:
+    url: ${DB_PRODUCTION_URL}
+    username: ${DB_PRODUCTION_USERNAME}
+    password: ${DB_PRODUCTION_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 2
+      idle-timeout: 300000
+      max-lifetime: 1800000
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
 
 ---
 spring:
@@ -71,29 +96,7 @@ spring:
       max-lifetime: 1800000
   jpa:
     hibernate:
-      ddl-auto: create-drop
-    show-sql: true
-    properties:
-        hibernate:
-          format_sql: true
----
-spring:
-  config:
-    activate:
-      on-profile: production
-  datasource:
-    url: ${DB_PRODUCTION_URL}
-    username: ${DB_PRODUCTION_USERNAME}
-    password: ${DB_PRODUCTION_PASSWORD}
-    driver-class-name: org.postgresql.Driver
-    hikari:
-      maximum-pool-size: 5
-      minimum-idle: 2
-      idle-timeout: 300000
-      max-lifetime: 1800000
-  jpa:
-    hibernate:
-      ddl-auto: create-drop
+      ddl-auto: update
     show-sql: true
     properties:
       hibernate:

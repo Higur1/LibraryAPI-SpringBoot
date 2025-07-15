@@ -36,18 +36,18 @@ public class AuthorRepositoryTest {
     private UUID ancientAuthorId;
 
     @BeforeEach
-    void setup(){
-        Author ancientAuthor  = new Author();
+    void setup() {
+        Author ancientAuthor = new Author();
         ancientAuthor.setId(UUID.randomUUID());
         ancientAuthor.setName("Ancient Author");
         ancientAuthor.setNationality("Brazilian");
-        ancientAuthor.setBirthDate(LocalDate.of(1905,1,1));
+        ancientAuthor.setBirthDate(LocalDate.of(1905, 1, 1));
         Author ancientAuthorSave = authorRepository.save(ancientAuthor);
         ancientAuthorId = ancientAuthorSave.getId();
     }
 
     @Test
-    public void saveTest(){
+    public void saveTest() {
         Author author = authorRepository.findById(ancientAuthorId).get();
 
         assertNotNull(author);
@@ -55,14 +55,14 @@ public class AuthorRepositoryTest {
     }
 
     @Test
-    public void listAuthorsTest(){
+    public void listAuthorsTest() {
         List<Author> listAuthors = authorRepository.findAll();
 
         assertFalse(listAuthors.isEmpty());
     }
 
     @Test
-    public void updateTest(){
+    public void updateTest() {
         Optional<Author> author = authorRepository.findById(ancientAuthorId);
         author.get().setName("New Author");
         Author saveAuthor = authorRepository.save(author.get());
@@ -72,7 +72,7 @@ public class AuthorRepositoryTest {
     }
 
     @Test
-    public void deleteTest(){
+    public void deleteTest() {
         authorRepository.deleteById(ancientAuthorId);
 
         Optional<Author> byId = authorRepository.findById(ancientAuthorId);
@@ -81,18 +81,18 @@ public class AuthorRepositoryTest {
     }
 
     @Test
-    public void saveWithBooksTest(){
+    public void saveWithBooksTest() {
         Author author = new Author();
         author.setName("Pedro");
         author.setNationality("Brazilian");
-        author.setBirthDate(LocalDate.of(1970, 8, 5 ));
+        author.setBirthDate(LocalDate.of(1970, 8, 5));
 
         Book book = new Book();
         book.setIsbn("484684684-46846");
         book.setPrice(BigDecimal.valueOf(100));
         book.setGenre(Genre.FANTASY);
         book.setTitle("Another book");
-        book.setReleaseDate(LocalDate.of(1980,1,2));
+        book.setReleaseDate(LocalDate.of(1980, 1, 2));
         book.setAuthor(author);
 
         author.setBooks(new ArrayList<>());
