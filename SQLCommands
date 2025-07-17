@@ -42,6 +42,6 @@ CREATE TABLE client(
 );
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
-INSERT INTO auth_user (id, login, password, email, roles) VALUES (uuid_generate_v4(), 'manager', '$2a$12$6HSGJYlRJIuC8lrwKoFcyuBomGJxRNG.ulgrHiyBdyYJxcGVGvIb6', 'manager@email.com', '{MANAGER}');
+INSERT INTO auth_user (id, login, password, email, roles) VALUES (uuid_generate_v4(), 'manager', '$2a$12$6HSGJYlRJIuC8lrwKoFcyuBomGJxRNG.ulgrHiyBdyYJxcGVGvIb6', 'manager@email.com', '{MANAGER}'); -- hashed password(ex: '1233')
 
-INSERT INTO client (id, client_id, client_secret, redirect_uri, scope) VALUES (uuid_generate_v4(), 'my-client', '$2a$12$8fld0cAc5cQ1yTYPuf1c8OnYVIsx82pWAu765qI1qLZxCgVtPz4fa','http://localhost:8080/authorized', 'MANAGER');
+INSERT INTO client (id, client_id, client_secret, redirect_uri, scope) VALUES (uuid_generate_v4(), 'my-client', '$2a$12$8IsWHJ2A11R1hDltJweMbu1kzsoL/ttSik4DiH5ziX8oXyVc.NeRy','http://localhost:8080/authorized', 'MANAGER'); hashed password(ex: 'my-secret')
