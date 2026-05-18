@@ -1,75 +1,314 @@
-# 📚 Library API — Spring Boot
+# Library API — Spring Boot
 
-API RESTful para gerenciamento de acervo bibliográfico, com autenticação e autorização via **OAuth2** e **Spring Security**. Desenvolvida com Java 21 e Spring Boot 3, containerizada com Docker e com ambientes de banco de dados isolados por schema (dev, test e prod).
+RESTful API para gerenciamento de acervo bibliográfico, construída com Spring Boot 3 e Java 21. O projeto implementa um servidor de autorização OAuth2 completo, autenticação via Google (OAuth2 Social Login), controle de acesso baseado em papéis (RBAC) e documentação interativa via Swagger UI.
 
 ---
 
-## 🚀 Tecnologias
+## Índice
+
+- [Visão Geral](#visão-geral)
+- [Stack Tecnológica](#stack-tecnológica)
+- [Arquitetura](#arquitetura)
+- [Modelo de Dados](#modelo-de-dados)
+- [Segurança e Autenticação](#segurança-e-autenticação)
+- [Endpoints da API](#endpoints-da-api)
+- [Variáveis de Ambiente](#variáveis-de-ambiente)
+- [Executando o Projeto](#executando-o-projeto)
+- [Docker](#docker)
+- [Banco de Dados](#banco-de-dados)
+- [Documentação (Swagger)](#documentação-swagger)
+- [Profiles de Ambiente](#profiles-de-ambiente)
+- [Observabilidade](#observabilidade)
+- [Autor](#autor)
+---
+
+## Visão Geral
+
+A Library API permite o cadastro e a consulta de **autores** e **livros**, com rastreabilidade de qual usuário realizou cada operação. A autenticação é gerenciada pelo próprio sistema, que atua simultaneamente como **Authorization Server** (emitindo tokens JWT) e **Resource Server** (validando esses tokens nas requisições). O login social via Google também é suportado, com criação automática de usuário na primeira entrada.
+
+---
+
+## Stack Tecnológica
 
 | Camada | Tecnologia |
 |---|---|
 | Linguagem | Java 21 |
-| Framework | Spring Boot 3, Spring Security, Spring Data JPA |
-| Autenticação | OAuth2 (Authorization Server + Client), JWT |
+| Framework | Spring Boot 3.3.4 |
+| Persistência | Spring Data JPA + Hibernate |
 | Banco de Dados | PostgreSQL 16 |
-| ORM | Hibernate, Spring Data JPA |
-| Mapeamento | MapStruct, Lombok |
-| Documentação | SpringDoc OpenAPI (Swagger UI) |
-| Containerização | Docker |
-| Build | Maven |
-| Testes | JUnit |
+| Pool de Conexões | HikariCP |
+| Segurança | Spring Security, Spring Authorization Server, OAuth2 Client |
+| Tokens | JWT (RS256, chave RSA 2048 bits gerada em memória) |
+| Mapeamento de DTOs | MapStruct 1.6.0 |
+| Redução de Boilerplate | Lombok |
+| Tipos PostgreSQL Avançados | Hypersistence Utils (arrays nativos) |
+| Documentação | SpringDoc OpenAPI 2.6.0 (Swagger UI) |
+| Template Engine | Thymeleaf (página de login customizada) |
+| Build | Maven 3 (Wrapper incluído) |
+| Observabilidade | Spring Boot Actuator |
+| Containerização | Docker (multi-stage build com Amazon Corretto 21) |
 
 ---
 
-## ✨ Destaques Técnicos
+## Arquitetura
 
-- **Servidor de Autorização OAuth2 completo** configurado com Spring Security, habilitando fluxos de acesso delegado seguro sem necessidade de gerenciamento de sessão customizado
-- **Autorização por perfil** com `@PreAuthorize`, restringindo endpoints por role (`MANAGER`, `OPERATOR`)
-- **Ambientes isolados por schema do PostgreSQL** — dados de teste não contaminam os ambientes de desenvolvimento e produção
-- **Redução de ~40% de código repetitivo** com MapStruct e Lombok para mapeamento de objetos e geração de código
-- **13 endpoints documentados** via SpringDoc OpenAPI com Swagger UI
-- **Arquitetura em camadas** com separação clara entre `controller`, `service`, `repository`, `dto`, `model`, `security` e `exceptions`
-
----
-
-## 📁 Estrutura do Projeto
+O projeto segue uma arquitetura em camadas clássica do ecossistema Spring, com responsabilidades bem definidas:
 
 ```
-src/main/java/io/github/spring/libraryapi/
-├── common/
-├── config/
-├── controller/
-├── dto/
-├── exceptions/
-├── mappers/
-├── model/
-├── repository/
-├── security/
-├── service/
-├── specs/
-├── validator/
-└── Application.java
+controller/          → Recebe requisições HTTP, valida entrada, delega ao service
+service/             → Regras de negócio, orquestra validator, repository e security
+validator/           → Validações de domínio (duplicidade de ISBN, preço obrigatório etc.)
+repository/          → Acesso ao banco via Spring Data JPA + queries JPQL customizadas
+specs/               → Filtros dinâmicos com JPA Criteria API (Specification pattern)
+model/               → Entidades JPA
+dto/                 → Records Java usados como contratos de entrada/saída
+mappers/             → Conversão entre entidades e DTOs via MapStruct
+security/            → Filtros, providers e handlers de autenticação/autorização
+config/              → Configurações do Authorization Server, Resource Server, OpenAPI e HikariCP
+common/              → GlobalExceptionHandler centralizado
+exceptions/          → Exceções de domínio tipadas
+```
+
+### Fluxo de uma requisição autenticada
+
+```
+Cliente → [Bearer JWT] → JwtCustomAuthenticationFilter
+                               ↓
+                    Converte JwtAuthenticationToken em CustomAuthentication
+                               ↓
+                    @PreAuthorize verifica o papel (MANAGER / OPERATOR)
+                               ↓
+                    Controller → Service → Repository → PostgreSQL
 ```
 
 ---
 
-## ⚙️ Como Rodar Localmente
+## Modelo de Dados
 
-### Pré-requisitos
+### Diagrama de entidades
 
-- Docker instalado
-- Java 21+
-- Maven
+```
+auth_user
+├── id          UUID (PK)
+├── login       VARCHAR(20) UNIQUE
+├── password    VARCHAR(300)  [BCrypt]
+├── email       VARCHAR(150)
+└── roles       VARCHAR[]     [ex: {MANAGER}, {OPERATOR}]
 
-### 1. Criar a rede Docker
+author
+├── id           UUID (PK)
+├── name         VARCHAR(100)
+├── birth_date   DATE
+├── nationality  VARCHAR(50)
+├── register_date TIMESTAMP   [auditoria automática]
+├── update_date   TIMESTAMP   [auditoria automática]
+└── user_id      UUID (FK → auth_user)
+
+book
+├── id            UUID (PK)
+├── isbn          VARCHAR(20) UNIQUE
+├── title         VARCHAR(150)
+├── release_date  DATE
+├── genre         VARCHAR(30)  [FICTION | FANTASY | MYSTERY | ROMANCE | BIOGRAPHY | SCIENCE]
+├── price         NUMERIC(18,2)
+├── register_date TIMESTAMP
+├── update_date   TIMESTAMP
+├── user_id       UUID (FK → auth_user)
+└── author_id     UUID (FK → author)
+
+client
+├── id            UUID (PK)
+├── client_id     VARCHAR(150)
+├── client_secret VARCHAR(400) [BCrypt]
+├── redirect_uri  VARCHAR(200)
+└── scope         VARCHAR(50)
+```
+
+**Regras de negócio aplicadas no domínio:**
+- Livros publicados a partir de 2020 exigem preço obrigatório.
+- ISBN deve ser único; a verificação considera edição (update) corretamente.
+- Um autor não pode ser deletado enquanto tiver livros cadastrados.
+- Autores com mesmo nome, data de nascimento e nacionalidade são considerados duplicados.
+
+---
+
+## Segurança e Autenticação
+
+O sistema implementa dois papéis de acesso:
+
+| Papel | Permissões |
+|---|---|
+| `MANAGER` | CRUD completo de autores, leitura e exclusão de livros, cadastro de clientes OAuth2, acesso total ao Actuator |
+| `OPERATOR` | Criação e atualização de livros, leitura de autores |
+
+### Fluxos suportados
+
+**1. Authorization Code (navegador / aplicações web)**
+```
+GET /oauth2/authorize?response_type=code&client_id=...&redirect_uri=...&scope=...
+→ Redireciona para /login (formulário Thymeleaf)
+→ Emite authorization code
+→ POST /oauth2/token → retorna access_token (JWT) + refresh_token
+```
+
+**2. Client Credentials (integração server-to-server)**
+```
+POST /oauth2/token
+Content-Type: application/x-www-form-urlencoded
+grant_type=client_credentials&client_id=...&client_secret=...
+```
+
+**3. Google Social Login**
+- Ao autenticar via Google, o sistema verifica se o e-mail já possui cadastro.
+- Caso não exista, cria automaticamente um `AuthUser` com papel `OPERATOR`.
+- O handler `SocialLoginSuccessHandler` troca o `OAuth2AuthenticationToken` por um `CustomAuthentication` interno, garantindo o mesmo fluxo de autorização dos demais usuários.
+
+### Tokens JWT
+
+- Assinados com RSA 2048 bits (chave gerada em memória a cada inicialização).
+- Access token expira em **60 minutos**; refresh token em **90 minutos**.
+- O token inclui claims customizados: `authorities` (lista de papéis) e `email` do usuário.
+- O filtro `JwtCustomAuthenticationFilter` converte tokens validados em `CustomAuthentication`, enriquecendo o contexto de segurança com o objeto `AuthUser` completo.
+
+### Endpoints do Authorization Server
+
+| Endpoint | Descrição |
+|---|---|
+| `POST /oauth2/token` | Obter access token |
+| `GET /oauth2/authorize` | Iniciar fluxo Authorization Code |
+| `POST /oauth2/revoke` | Revogar token |
+| `GET /oauth2/introspect` | Inspecionar token |
+| `GET /oauth2/jwks` | Chaves públicas RSA |
+| `GET /oauth2/userinfo` | Informações do usuário (OIDC) |
+| `GET /oauth2/logout` | Encerrar sessão (OIDC) |
+
+---
+
+## Endpoints da API
+
+### Autores — `/authors`
+
+| Método | Rota | Papel | Descrição |
+|---|---|---|---|
+| `POST` | `/authors` | MANAGER | Cadastra novo autor |
+| `GET` | `/authors/{id}` | OPERATOR, MANAGER | Busca autor por ID |
+| `GET` | `/authors?name=&nationality=` | OPERATOR, MANAGER | Pesquisa por nome e/ou nacionalidade |
+| `PUT` | `/authors/{id}` | MANAGER | Atualiza autor existente |
+| `DELETE` | `/authors/{id}` | MANAGER | Remove autor (bloqueado se tiver livros) |
+
+### Livros — `/books`
+
+| Método | Rota | Papel | Descrição |
+|---|---|---|---|
+| `POST` | `/books` | OPERATOR, MANAGER | Cadastra novo livro |
+| `GET` | `/books/{id}` | OPERATOR, MANAGER | Busca livro por ID |
+| `GET` | `/books?isbn=&title=&genre=&authorName=&releaseDate=&page=&pageSize=` | OPERATOR, MANAGER | Pesquisa paginada com filtros combinados |
+| `PUT` | `/books/{id}` | OPERATOR, MANAGER | Atualiza livro existente |
+| `DELETE` | `/books/{id}` | OPERATOR, MANAGER | Remove livro |
+
+Gêneros disponíveis: `FICTION`, `FANTASY`, `MYSTERY`, `ROMANCE`, `BIOGRAPHY`, `SCIENCE`
+
+### Usuários — `/authUsers`
+
+| Método | Rota | Autenticação | Descrição |
+|---|---|---|---|
+| `POST` | `/authUsers` | Pública | Cadastra novo usuário |
+
+### Clientes OAuth2 — `/clients`
+
+| Método | Rota | Papel | Descrição |
+|---|---|---|---|
+| `POST` | `/clients` | MANAGER | Registra novo client OAuth2 |
+
+### Resposta de erro padronizada
+
+Todos os erros retornam o seguinte formato:
+
+```json
+{
+  "status": 422,
+  "message": "Validation error",
+  "errors": [
+    { "field": "price", "message": "For books published in 2020 or later, the price is required." }
+  ]
+}
+```
+
+---
+
+## Variáveis de Ambiente
+
+### Development
+
+| Variável | Descrição |
+|---|---|
+| `DB_DEVELOPMENT_URL` | JDBC URL do banco de desenvolvimento |
+| `DB_DEVELOPMENT_USERNAME` | Usuário do banco |
+| `DB_DEVELOPMENT_PASSWORD` | Senha do banco |
+| `GOOGLE_CLIENT_ID` | Client ID do OAuth2 App no Google Cloud |
+| `GOOGLE_SECRET` | Client Secret do OAuth2 App no Google Cloud |
+
+### Production
+
+| Variável | Descrição |
+|---|---|
+| `DB_PRODUCTION_URL` | JDBC URL do banco de produção |
+| `DB_PRODUCTION_USERNAME` | Usuário |
+| `DB_PRODUCTION_PASSWORD` | Senha |
+
+### Test
+
+| Variável | Descrição |
+|---|---|
+| `DB_TEST_URL` | JDBC URL do banco de testes |
+| `DB_TEST_USERNAME` | Usuário |
+| `DB_TEST_PASSWORD` | Senha |
+
+### Social Login
+
+| Variável | Descrição |
+|---|---|
+| `GOOGLE_SECRET_KEY` | Senha padrão atribuída a usuários criados via Social Login |
+
+---
+
+## Executando o Projeto
+
+**Pré-requisitos:** Java 21, Maven 3, PostgreSQL 16 em execução.
+
+```bash
+# 1. Clone o repositório
+git clone https://github.com/seu-usuario/LibraryAPI-SpringBoot.git
+cd LibraryAPI-SpringBoot
+
+# 2. Configure as variáveis de ambiente (ou exporte no shell)
+export DB_DEVELOPMENT_URL=jdbc:postgresql://localhost:5432/librarydb
+export DB_DEVELOPMENT_USERNAME=postgres
+export DB_DEVELOPMENT_PASSWORD=sua_senha
+export GOOGLE_CLIENT_ID=seu_google_client_id
+export GOOGLE_SECRET=seu_google_secret
+
+# 3. Execute as migrations SQL (primeira vez)
+# Veja a seção Banco de Dados abaixo
+
+# 4. Execute a aplicação
+./mvnw spring-boot:run
+```
+
+A aplicação sobe em `http://localhost:8080`.
+
+---
+
+## Docker
+
+### Criar a rede compartilhada
 
 ```bash
 docker network create library-network
 ```
 
-### 2. Subir os containers do PostgreSQL
+### Subir o banco de dados (desenvolvimento)
 
-**Desenvolvimento:**
 ```bash
 docker run --name librarydb-dev \
   -e POSTGRES_USER=$DEV_DB_USER \
@@ -80,29 +319,8 @@ docker run --name librarydb-dev \
   postgres:16.3
 ```
 
-**Testes:**
-```bash
-docker run --name librarydb-test \
-  -e POSTGRES_USER=$TEST_DB_USER \
-  -e POSTGRES_PASSWORD=$TEST_DB_PASSWORD \
-  -e POSTGRES_DB=$TEST_DB_NAME \
-  -p 5431:5432 -d \
-  --network library-network \
-  postgres:16.3
-```
+### Subir o PGAdmin (opcional)
 
-**Produção:**
-```bash
-docker run --name librarydb-prod \
-  -e POSTGRES_USER=$PROD_DB_USER \
-  -e POSTGRES_PASSWORD=$PROD_DB_PASSWORD \
-  -e POSTGRES_DB=$PROD_DB_NAME \
-  -p 5433:5432 -d \
-  --network library-network \
-  postgres:16.3
-```
-
-**PGAdmin (opcional):**
 ```bash
 docker run --name pgadmin4 -p 15432:80 \
   -e PGADMIN_DEFAULT_EMAIL=$PGADMIN_DEFAULT_EMAIL \
@@ -111,34 +329,34 @@ docker run --name pgadmin4 -p 15432:80 \
   dpage/pgadmin4:8.3
 ```
 
-### 3. Configurar variáveis de ambiente
+### Build e execução da aplicação
 
-Crie um arquivo `.env` ou configure as variáveis abaixo no seu ambiente:
+```bash
+# Build da imagem (multi-stage: Maven + Amazon Corretto 21)
+docker build -t libraryapi .
 
-```env
-DEV_DB_USER=
-DEV_DB_PASSWORD=
-DEV_DB_NAME=
-
-TEST_DB_USER=
-TEST_DB_PASSWORD=
-TEST_DB_NAME=
-
-PROD_DB_USER=
-PROD_DB_PASSWORD=
-PROD_DB_NAME=
-
-PGADMIN_DEFAULT_EMAIL=
-PGADMIN_DEFAULT_PASSWORD=
+# Executar em modo produção
+docker run -p 8080:8080 \
+  -e DB_PRODUCTION_URL=jdbc:postgresql://librarydb-prod:5432/librarydb \
+  -e DB_PRODUCTION_USERNAME=postgres \
+  -e DB_PRODUCTION_PASSWORD=sua_senha \
+  --network library-network \
+  libraryapi
 ```
 
-### 4. Criar as tabelas e dados iniciais
+O `Dockerfile` usa build multi-stage: a primeira etapa compila o projeto com Maven e a segunda executa apenas o `.jar` final com Amazon Corretto 21, mantendo a imagem de produção enxuta. O timezone configurado é `America/Sao_Paulo`.
 
-Execute os comandos SQL abaixo no banco de desenvolvimento:
+---
+
+## Banco de Dados
+
+Execute os comandos abaixo no banco antes de iniciar a aplicação pela primeira vez:
 
 ```sql
+-- Habilitar geração de UUID
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
+-- Tabela de usuários
 CREATE TABLE auth_user(
     id uuid NOT NULL PRIMARY KEY,
     login VARCHAR(20) NOT NULL UNIQUE,
@@ -147,6 +365,7 @@ CREATE TABLE auth_user(
     roles VARCHAR[]
 );
 
+-- Tabela de autores
 CREATE TABLE author(
     id uuid NOT NULL PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
@@ -157,6 +376,7 @@ CREATE TABLE author(
     user_id uuid NOT NULL REFERENCES auth_user(id)
 );
 
+-- Tabela de livros
 CREATE TABLE book(
     id uuid NOT NULL PRIMARY KEY,
     isbn VARCHAR(20) NOT NULL UNIQUE,
@@ -168,9 +388,10 @@ CREATE TABLE book(
     update_date timestamp,
     user_id uuid NOT NULL REFERENCES auth_user(id),
     author_id uuid NOT NULL REFERENCES author(id),
-    CONSTRAINT chk_genre CHECK(genre IN ('FICTION', 'FANTASY', 'MYSTERY', 'ROMANCE', 'BIOGRAPHY', 'SCIENCE'))
+    CONSTRAINT chk_genre CHECK(genre IN ('FICTION','FANTASY','MYSTERY','ROMANCE','BIOGRAPHY','SCIENCE'))
 );
 
+-- Tabela de clientes OAuth2
 CREATE TABLE client(
     id uuid NOT NULL PRIMARY KEY,
     client_id VARCHAR(150) NOT NULL,
@@ -178,78 +399,55 @@ CREATE TABLE client(
     redirect_uri VARCHAR(200) NOT NULL,
     scope VARCHAR(50)
 );
-```
 
-**Inserir usuário e cliente OAuth2 iniciais:**
-
-```sql
--- Usuário manager (senha: 1233)
+-- Usuário inicial com papel MANAGER (senha: 1233)
 INSERT INTO auth_user (id, login, password, email, roles)
 VALUES (uuid_generate_v4(), 'manager', '$2a$12$6HSGJYlRJIuC8lrwKoFcyuBomGJxRNG.ulgrHiyBdyYJxcGVGvIb6', 'manager@email.com', '{MANAGER}');
 
--- Cliente OAuth2 (secret: my-secret)
+-- Client OAuth2 de exemplo (secret: my-secret)
 INSERT INTO client (id, client_id, client_secret, redirect_uri, scope)
 VALUES (uuid_generate_v4(), 'my-client', '$2a$12$8IsWHJ2A11R1hDltJweMbu1kzsoL/ttSik4DiH5ziX8oXyVc.NeRy', 'http://localhost:8080/authorized', 'MANAGER');
 ```
 
-### 5. Rodar a aplicação
+> O DDL-auto está configurado como `update`, portanto o Hibernate criará as tabelas ausentes automaticamente — mas executar os scripts acima garante as constraints e os dados iniciais necessários.
 
-```bash
-mvn spring-boot:run
+---
+
+## Documentação (Swagger)
+
+Com a aplicação em execução, acesse:
+
+```
+http://localhost:8080/swagger-ui/index.html
 ```
 
-### 6. Acessar a documentação
+Todos os endpoints estão documentados com descrições, exemplos de payload e códigos de resposta. A autenticação via Bearer JWT é suportada diretamente na interface do Swagger.
+
+---
+
+## Profiles de Ambiente
+
+| Profile | Ativação | Características |
+|---|---|---|
+| `development` | Padrão | Pool máximo 10 conexões, logs detalhados (DEBUG), SQL formatado |
+| `production` | `SPRING_PROFILES_ACTIVE=production` | Pool de 2–5 conexões, otimizado para carga |
+| `test` | `SPRING_PROFILES_ACTIVE=test` | Banco isolado para testes |
+
+---
+
+## Observabilidade
+
+O Spring Boot Actuator está habilitado com todos os endpoints expostos. Os endpoints `/actuator/health` e `/actuator/info` são públicos; os demais exigem papel `MANAGER`.
 
 ```
-http://localhost:8080/swagger-ui.html
+GET /actuator/health   → Status da aplicação (público)
+GET /actuator/info     → Informações da aplicação (público)
+GET /actuator/**       → Métricas, beans, env etc. (MANAGER)
 ```
 
 ---
 
-## 🔐 Autenticação
+## Autor
 
-A API utiliza OAuth2 com Authorization Code Flow. Para obter um token de acesso:
-
-1. Acesse o endpoint de autorização com as credenciais do cliente (`my-client` / `my-secret`)
-2. Realize o login com o usuário cadastrado (`manager` / `1233`)
-3. Utilize o token retornado no header `Authorization: Bearer <token>` nas requisições
-
-Endpoints protegidos exigem role `MANAGER` ou `OPERATOR` conforme configurado via `@PreAuthorize`.
-
----
-
-## 📖 Endpoints Principais
-
-| Método | Endpoint | Descrição | Role |
-|---|---|---|---|
-| POST | `/api/books` | Cadastrar livro | MANAGER, OPERATOR |
-| GET | `/api/books` | Listar livros | MANAGER, OPERATOR |
-| GET | `/api/books/{id}` | Buscar livro por ID | MANAGER, OPERATOR |
-| PUT | `/api/books/{id}` | Atualizar livro | MANAGER |
-| DELETE | `/api/books/{id}` | Remover livro | MANAGER |
-| POST | `/api/authors` | Cadastrar autor | MANAGER |
-| GET | `/api/authors` | Listar autores | MANAGER, OPERATOR |
-
-> Documentação completa disponível no Swagger UI após subir a aplicação.
-
----
-
-## 🗄️ Modelo de Dados
-
-```
-auth_user
-    └── author (user_id → auth_user.id)
-    └── book   (user_id → auth_user.id)
-                   └── author (author_id → author.id)
-
-client (credenciais OAuth2)
-```
-
-Gêneros aceitos: `FICTION`, `FANTASY`, `MYSTERY`, `ROMANCE`, `BIOGRAPHY`, `SCIENCE`
-
----
-
-## 👨‍💻 Autor
-
-**Higor Amaral Hungria**
-[LinkedIn](https://linkedin.com/in/higorhungria) • [GitHub](https://github.com/Higur1)
+Desenvolvido por **Higor do Amaral Hungria**  
+[LinkedIn](https://www.linkedin.com/in/higorhungria/) · higor.hungria466@gmail.com
