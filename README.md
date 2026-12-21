@@ -1,5 +1,7 @@
 # Library API — Spring Boot
 
+[![CI](https://github.com/Higur1/LibraryAPI-SpringBoot/actions/workflows/ci.yml/badge.svg)](https://github.com/Higur1/LibraryAPI-SpringBoot/actions/workflows/ci.yml)
+
 RESTful API para gerenciamento de acervo bibliográfico, construída com Spring Boot 3 e Java 21. O projeto implementa um servidor de autorização OAuth2 completo, autenticação via Google (OAuth2 Social Login), controle de acesso baseado em papéis (RBAC) e documentação interativa via Swagger UI.
 
 ---
@@ -14,6 +16,7 @@ RESTful API para gerenciamento de acervo bibliográfico, construída com Spring 
 - [Endpoints da API](#endpoints-da-api)
 - [Variáveis de Ambiente](#variáveis-de-ambiente)
 - [Executando o Projeto](#executando-o-projeto)
+- [Testes](#testes)
 - [Docker](#docker)
 - [Banco de Dados](#banco-de-dados)
 - [Documentação (Swagger)](#documentação-swagger)
@@ -139,7 +142,7 @@ O sistema implementa dois papéis de acesso:
 | Papel | Permissões |
 |---|---|
 | `MANAGER` | CRUD completo de autores, leitura e exclusão de livros, cadastro de clientes OAuth2, acesso total ao Actuator |
-| `OPERATOR` | Criação e atualização de livros, leitura de autores |
+| `OPERATOR` | Criação, atualização e exclusão de livros, leitura de autores |
 
 ### Fluxos suportados
 
@@ -278,7 +281,7 @@ Todos os erros retornam o seguinte formato:
 
 ```bash
 # 1. Clone o repositório
-git clone https://github.com/seu-usuario/LibraryAPI-SpringBoot.git
+git clone https://github.com/Higur1/LibraryAPI-SpringBoot.git
 cd LibraryAPI-SpringBoot
 
 # 2. Configure as variáveis de ambiente (ou exporte no shell)
@@ -287,6 +290,7 @@ export DB_DEVELOPMENT_USERNAME=postgres
 export DB_DEVELOPMENT_PASSWORD=sua_senha
 export GOOGLE_CLIENT_ID=seu_google_client_id
 export GOOGLE_SECRET=seu_google_secret
+export GOOGLE_SECRET_KEY=sua_senha_padrao_social_login
 
 # 3. Execute as migrations SQL (primeira vez)
 # Veja a seção Banco de Dados abaixo
@@ -298,6 +302,21 @@ export GOOGLE_SECRET=seu_google_secret
 A aplicação sobe em `http://localhost:8080`.
 
 ---
+
+## Testes
+
+Os testes de repositório usam um PostgreSQL isolado pelo profile `test`:
+
+```bash
+export DB_TEST_URL=jdbc:postgresql://localhost:5432/library_test
+export DB_TEST_USERNAME=seu_usuario
+export DB_TEST_PASSWORD=sua_senha
+export GOOGLE_CLIENT_ID=seu_google_client_id
+export GOOGLE_SECRET=seu_google_secret
+SPRING_PROFILES_ACTIVE=test ./mvnw test
+```
+
+A mesma suíte roda automaticamente no GitHub Actions a cada push e pull request para a `main`.
 
 ## Docker
 
@@ -449,5 +468,5 @@ GET /actuator/**       → Métricas, beans, env etc. (MANAGER)
 
 ## Autor
 
-Desenvolvido por **Higor do Amaral Hungria**  
+Desenvolvido por **Higor Amaral Hungria**  
 [LinkedIn](https://www.linkedin.com/in/higorhungria/) · higor.hungria466@gmail.com
