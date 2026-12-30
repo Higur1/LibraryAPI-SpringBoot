@@ -7,6 +7,7 @@ import io.github.spring.libraryapi.model.Book;
 import io.github.spring.libraryapi.repository.AuthorRepository;
 import io.github.spring.libraryapi.repository.BookCopyRepository;
 import io.github.spring.libraryapi.repository.BookRepository;
+import io.github.spring.libraryapi.repository.ReservationRepository;
 import io.github.spring.libraryapi.security.SecurityService;
 import io.github.spring.libraryapi.validator.BookValidator;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +25,7 @@ class BookServiceTest {
     private BookRepository repository;
     private AuthorRepository authorRepository;
     private BookCopyRepository bookCopyRepository;
+    private ReservationRepository reservationRepository;
     private BookService service;
     private Book book;
     private Author author;
@@ -33,10 +35,12 @@ class BookServiceTest {
         repository = mock(BookRepository.class);
         authorRepository = mock(AuthorRepository.class);
         bookCopyRepository = mock(BookCopyRepository.class);
+        reservationRepository = mock(ReservationRepository.class);
         service = new BookService(
                 repository,
                 authorRepository,
                 bookCopyRepository,
+                reservationRepository,
                 mock(BookValidator.class),
                 mock(SecurityService.class)
         );
@@ -88,5 +92,15 @@ class BookServiceTest {
         service.delete(book);
 
         verify(repository).delete(book);
+    }
+
+    @Test
+    void deleteRejectsBookWithActiveReservations() {
+        when(bookCopyRepository.existsByBookId(book.getId())).thenReturn(false);
+        when(reservationRepository.existsByBookIdAndStatusIn(eq(book.getId()), anyCollection()))
+                .thenReturn(true);
+
+        assertThrows(OperationNotAllowedException.class, () -> service.delete(book));
+        verify(repository, never()).delete(any(Book.class));
     }
 }
