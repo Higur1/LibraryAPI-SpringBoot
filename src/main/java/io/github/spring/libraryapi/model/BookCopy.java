@@ -39,6 +39,10 @@ public class BookCopy {
     @JoinColumn(name = "user_id")
     private AuthUser authUser;
 
+    @Version
+    @Column(name = "version")
+    private Long version;
+
     @CreatedDate
     @Column(name = "register_date")
     private LocalDateTime registerDate;
@@ -57,6 +61,20 @@ public class BookCopy {
     public void returnToCirculation() {
         if (status == CopyStatus.LOANED || status == CopyStatus.RESERVED) {
             throw new OperationNotAllowedException("A loaned or reserved copy cannot return to circulation manually");
+        }
+        status = CopyStatus.AVAILABLE;
+    }
+
+    public void reserve() {
+        if (status != CopyStatus.AVAILABLE) {
+            throw new OperationNotAllowedException("Only an available copy can be reserved");
+        }
+        status = CopyStatus.RESERVED;
+    }
+
+    public void release() {
+        if (status != CopyStatus.RESERVED) {
+            throw new OperationNotAllowedException("Only a reserved copy can be released");
         }
         status = CopyStatus.AVAILABLE;
     }

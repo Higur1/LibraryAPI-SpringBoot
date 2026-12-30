@@ -5,9 +5,11 @@ import io.github.spring.libraryapi.exceptions.ResourceNotFoundException;
 import io.github.spring.libraryapi.model.Author;
 import io.github.spring.libraryapi.model.Book;
 import io.github.spring.libraryapi.model.Genre;
+import io.github.spring.libraryapi.model.ReservationStatus;
 import io.github.spring.libraryapi.repository.AuthorRepository;
 import io.github.spring.libraryapi.repository.BookCopyRepository;
 import io.github.spring.libraryapi.repository.BookRepository;
+import io.github.spring.libraryapi.repository.ReservationRepository;
 import io.github.spring.libraryapi.security.SecurityService;
 import io.github.spring.libraryapi.validator.BookValidator;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +30,7 @@ public class BookService {
     private final BookRepository repository;
     private final AuthorRepository authorRepository;
     private final BookCopyRepository bookCopyRepository;
+    private final ReservationRepository reservationRepository;
     private final BookValidator validator;
     private final SecurityService securityService;
 
@@ -47,6 +50,9 @@ public class BookService {
     public void delete(Book book) {
         if (bookCopyRepository.existsByBookId(book.getId())) {
             throw new OperationNotAllowedException("Is not allowed to delete a book that has copies");
+        }
+        if (reservationRepository.existsByBookIdAndStatusIn(book.getId(), ReservationStatus.activeStatuses())) {
+            throw new OperationNotAllowedException("Is not allowed to delete a book that has active reservations");
         }
         repository.delete(book);
     }
