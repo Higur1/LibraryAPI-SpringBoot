@@ -3,6 +3,7 @@ package io.github.spring.libraryapi.model;
 import jakarta.persistence.*;
 import lombok.Data;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -29,5 +30,9 @@ public class AuthUser {
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false)
     private List<Role> roles;
+
+    public void setRoles(List<Role> roles) {
+        this.roles = roles == null ? new ArrayList<>() : new ArrayList<>(roles);
+    }
 }
 
