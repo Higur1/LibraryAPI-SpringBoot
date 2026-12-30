@@ -13,11 +13,11 @@ public class AuthUserService {
     private final AuthUserRepository repository;
     private final PasswordEncoder encoder;
 
-    public void save(AuthUser authUser) {
+    public AuthUser save(AuthUser authUser) {
         String password = authUser.getPassword();
         authUser.setPassword(encoder.encode(password));
 
-        repository.save(authUser);
+        return repository.save(authUser);
     }
 
     public AuthUser getByLogin(String login) {
