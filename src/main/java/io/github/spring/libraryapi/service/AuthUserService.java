@@ -1,8 +1,10 @@
 package io.github.spring.libraryapi.service;
 
+import io.github.spring.libraryapi.exceptions.DuplicateRecordException;
 import io.github.spring.libraryapi.model.AuthUser;
 import io.github.spring.libraryapi.repository.AuthUserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -14,10 +16,18 @@ public class AuthUserService {
     private final PasswordEncoder encoder;
 
     public AuthUser save(AuthUser authUser) {
-        String password = authUser.getPassword();
-        authUser.setPassword(encoder.encode(password));
-
-        return repository.save(authUser);
+        if (repository.existsByLogin(authUser.getLogin())) {
+            throw new DuplicateRecordException("Login already registered");
+        }
+        if (repository.existsByEmail(authUser.getEmail())) {
+            throw new DuplicateRecordException("Email already registered");
+        }
+        authUser.setPassword(encoder.encode(authUser.getPassword()));
+        try {
+            return repository.save(authUser);
+        } catch (DataIntegrityViolationException e) {
+            throw new DuplicateRecordException("AuthUser already registered");
+        }
     }
 
     public AuthUser getByLogin(String login) {

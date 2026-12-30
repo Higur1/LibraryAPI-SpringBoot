@@ -1,6 +1,7 @@
 package io.github.spring.libraryapi.repository;
 
 import io.github.spring.libraryapi.model.AuthUser;
+import io.github.spring.libraryapi.model.Role;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -35,7 +36,7 @@ public class AuthUserRepositoryTest {
     @BeforeEach
     void setup(){
         AuthUser authUser = new AuthUser();
-        authUser.setRoles(List.of("MANAGER", "OPERATOR"));
+        authUser.setRoles(List.of(Role.MANAGER, Role.OPERATOR));
         authUser.setPassword(encoder.encode("TestPassword"));
         authUser.setLogin("Test Login");
         authUser.setEmail("EmailTest@Test.com");
@@ -51,7 +52,7 @@ public class AuthUserRepositoryTest {
 
         assertNotNull(findAuthUser.get());
         assertEquals("Test Login", findAuthUser.get().getLogin());
-        assertTrue(findAuthUser.get().getRoles().contains("MANAGER"));
+        assertTrue(findAuthUser.get().getRoles().contains(Role.MANAGER));
     }
     @Test
     void listAuthUsersTest(){
