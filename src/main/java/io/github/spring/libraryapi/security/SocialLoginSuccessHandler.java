@@ -14,6 +14,8 @@ import org.springframework.security.web.authentication.SavedRequestAwareAuthenti
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
 
@@ -21,7 +23,8 @@ import java.util.Objects;
 @RequiredArgsConstructor
 public class SocialLoginSuccessHandler extends SavedRequestAwareAuthenticationSuccessHandler {
 
-    private static final String DEFAULT_PASSWORD = System.getenv("GOOGLE_SECRET_KEY");
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
     private final AuthUserService service;
 
     @Override
@@ -36,7 +39,7 @@ public class SocialLoginSuccessHandler extends SavedRequestAwareAuthenticationSu
         AuthUser userByEmail = service.getByEmail(oAuth2User.getAttribute("email"));
 
         if (userByEmail == null) {
-            saveNewAuthUser(oAuth2User);
+            userByEmail = saveNewAuthUser(oAuth2User);
         }
 
         authentication = new CustomAuthentication(userByEmail);
@@ -50,14 +53,31 @@ public class SocialLoginSuccessHandler extends SavedRequestAwareAuthenticationSu
         );
     }
 
-    private void saveNewAuthUser(OAuth2User user) {
+    private AuthUser saveNewAuthUser(OAuth2User user) {
+        String email = Objects.requireNonNull(user.getAttribute("email"));
         AuthUser authUser = new AuthUser();
-        authUser.setEmail(user.getAttribute("email"));
-        authUser.setLogin(handleEmail(Objects.requireNonNull(user.getAttribute("email"))));
-        authUser.setPassword(DEFAULT_PASSWORD);
+        authUser.setEmail(email);
+        authUser.setLogin(uniqueLogin(handleEmail(email)));
+        authUser.setPassword(randomPassword());
         authUser.setRoles(List.of("OPERATOR"));
 
-        service.save(authUser);
+        return service.save(authUser);
+    }
+
+    private String uniqueLogin(String baseLogin) {
+        String login = baseLogin;
+        int suffix = 1;
+        while (service.getByLogin(login) != null) {
+            suffix++;
+            login = baseLogin + suffix;
+        }
+        return login;
+    }
+
+    private String randomPassword() {
+        byte[] bytes = new byte[32];
+        SECURE_RANDOM.nextBytes(bytes);
+        return Base64.getEncoder().encodeToString(bytes);
     }
 
     private String handleEmail(String email) {

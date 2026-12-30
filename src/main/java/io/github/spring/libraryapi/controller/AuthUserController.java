@@ -13,6 +13,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("authUsers")
 @RequiredArgsConstructor
@@ -33,6 +35,7 @@ public class AuthUserController {
     )
     public void save(@RequestBody @Valid AuthUserRequestDTO authUserRequestDTO) {
         AuthUser user = mapper.toEntity(authUserRequestDTO);
+        user.setRoles(List.of("OPERATOR"));
         service.save(user);
     }
 }
