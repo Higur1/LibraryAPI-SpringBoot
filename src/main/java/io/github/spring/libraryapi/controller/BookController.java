@@ -6,6 +6,8 @@ import io.github.spring.libraryapi.mappers.BookMapper;
 import io.github.spring.libraryapi.model.Book;
 import io.github.spring.libraryapi.model.Genre;
 import io.github.spring.libraryapi.security.CurrentUserService;
+import io.github.spring.libraryapi.service.BookAvailability;
+import io.github.spring.libraryapi.service.BookCopyService;
 import io.github.spring.libraryapi.service.BookService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -19,6 +21,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -28,6 +32,7 @@ import java.util.UUID;
 @Slf4j
 public class BookController extends GenericController {
     private final BookService service;
+    private final BookCopyService bookCopyService;
     private final BookMapper mapper;
     private final CurrentUserService userService;
 
@@ -36,6 +41,7 @@ public class BookController extends GenericController {
     @Operation(summary = "Save", description = "Register new book.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Register successfully."),
+            @ApiResponse(responseCode = "404", description = "Author not found."),
             @ApiResponse(responseCode = "409", description = "Book already registered."),
             @ApiResponse(responseCode = "422", description = "Validation error.")
     })
@@ -43,7 +49,7 @@ public class BookController extends GenericController {
 
         Book book = mapper.toEntity(bookRequestDTO);
         log.info("Registering new book: {} isbn: {} by: {}", bookRequestDTO.title(), bookRequestDTO.isbn(), userService.getCurrentUserName());
-        service.save(book);
+        service.save(book, bookRequestDTO.authorId());
 
         return ResponseEntity.created(generateHeaderLocation(book.getId())).build();
     }
@@ -57,7 +63,9 @@ public class BookController extends GenericController {
     })
     public ResponseEntity<BookResponseDTO> find(@PathVariable("id") @Valid UUID id) {
         return service.findByUUID(id).map(book -> {
-            BookResponseDTO responseBookDTO = mapper.toResponseBookDTO(book);
+            BookAvailability availability = bookCopyService.availabilityForBook(book.getId());
+            BookResponseDTO responseBookDTO = mapper.toResponseBookDTO(
+                    book, availability.totalCopies(), availability.availableCopies());
             return ResponseEntity.ok(responseBookDTO);
         }).orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -85,7 +93,12 @@ public class BookController extends GenericController {
             Integer pageSize
     ) {
         Page<Book> pageResult = service.search(isbn, title, nameAuthor, genre, releaseDate, page, pageSize);
-        Page<BookResponseDTO> mapPageResponseBookDTO = pageResult.map(mapper::toResponseBookDTO);
+        List<UUID> bookIds = pageResult.getContent().stream().map(Book::getId).toList();
+        Map<UUID, BookAvailability> availabilityByBook = bookCopyService.availabilityByBookIds(bookIds);
+        Page<BookResponseDTO> mapPageResponseBookDTO = pageResult.map(book -> {
+            BookAvailability availability = availabilityByBook.getOrDefault(book.getId(), BookAvailability.empty());
+            return mapper.toResponseBookDTO(book, availability.totalCopies(), availability.availableCopies());
+        });
 
         return ResponseEntity.ok(mapPageResponseBookDTO);
     }
@@ -109,9 +122,8 @@ public class BookController extends GenericController {
             book.setPrice(entityAux.getPrice());
             book.setGenre(entityAux.getGenre());
             book.setTitle(entityAux.getTitle());
-            book.setAuthor(entityAux.getAuthor());
 
-            service.update(book);
+            service.update(book, bookRequestDTO.authorId());
 
             return ResponseEntity.noContent().build();
         }).orElseGet(() -> ResponseEntity.notFound().build());
@@ -122,6 +134,7 @@ public class BookController extends GenericController {
     @Operation(summary = "Delete", description = "Deletes an existing book.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Delete successfully."),
+            @ApiResponse(responseCode = "400", description = "Book has copies."),
             @ApiResponse(responseCode = "404", description = "Book not found.")
     })
     public ResponseEntity<?> delete(@PathVariable("id") UUID id) {

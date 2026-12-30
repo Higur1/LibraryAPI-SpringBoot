@@ -3,20 +3,21 @@ package io.github.spring.libraryapi.mappers;
 import io.github.spring.libraryapi.dto.bookDTO.BookRequestDTO;
 import io.github.spring.libraryapi.dto.bookDTO.BookResponseDTO;
 import io.github.spring.libraryapi.model.Book;
-import io.github.spring.libraryapi.repository.AuthorRepository;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
-import org.springframework.beans.factory.annotation.Autowired;
 
 @Mapper(componentModel = "spring", uses = AuthorMapper.class)
-public abstract class BookMapper {
+public interface BookMapper {
 
-    @Autowired
-    AuthorRepository authorRepository;
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "author", ignore = true)
+    @Mapping(target = "authUser", ignore = true)
+    @Mapping(target = "registerDate", ignore = true)
+    @Mapping(target = "updateDate", ignore = true)
+    Book toEntity(BookRequestDTO bookRequestDTO);
 
-    @Mapping(target = "author", expression = "java(authorRepository.findById(bookRequestDTO.authorId()).orElse(null))")
-    public abstract Book toEntity(BookRequestDTO bookRequestDTO);
-
-    @Mapping(target = "authUsername", expression = "java(book.getAuthUser().getLogin())")
-    public abstract BookResponseDTO toResponseBookDTO(Book book);
+    @Mapping(target = "authUsername", expression = "java(book.getAuthUser() == null ? null : book.getAuthUser().getLogin())")
+    @Mapping(target = "totalCopies", source = "totalCopies")
+    @Mapping(target = "availableCopies", source = "availableCopies")
+    BookResponseDTO toResponseBookDTO(Book book, long totalCopies, long availableCopies);
 }

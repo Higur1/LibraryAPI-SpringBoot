@@ -17,6 +17,8 @@ public record BookResponseDTO(
         Genre genre,
         BigDecimal price,
         AuthorResponseDTO author,
-        String authUsername
+        String authUsername,
+        long totalCopies,
+        long availableCopies
 ) {
 }
