@@ -52,7 +52,7 @@ public class AuthorController extends GenericController {
     }
 
     @GetMapping("{id}")
-    @PreAuthorize("hasAnyRole('OPERATOR', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('READER', 'OPERATOR', 'MANAGER')")
     @Operation(summary = "Find", description = "Find the author by id.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Returns the found author."),
@@ -85,7 +85,7 @@ public class AuthorController extends GenericController {
     }
 
     @GetMapping()
-    @PreAuthorize("hasAnyRole('OPERATOR', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('READER', 'OPERATOR', 'MANAGER')")
     @Operation(summary = "Search", description = "Search authors by parameters.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Search successfully.")

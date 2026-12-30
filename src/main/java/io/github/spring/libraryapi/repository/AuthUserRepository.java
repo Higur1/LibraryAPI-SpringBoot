@@ -9,4 +9,8 @@ public interface AuthUserRepository extends JpaRepository<AuthUser, UUID> {
     AuthUser findByLogin(String login);
 
     AuthUser findByEmail(String email);
+
+    boolean existsByLogin(String login);
+
+    boolean existsByEmail(String email);
 }

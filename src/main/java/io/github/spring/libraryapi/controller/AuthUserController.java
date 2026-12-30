@@ -3,6 +3,7 @@ package io.github.spring.libraryapi.controller;
 import io.github.spring.libraryapi.dto.authUserDTO.AuthUserRequestDTO;
 import io.github.spring.libraryapi.mappers.AuthUserMapper;
 import io.github.spring.libraryapi.model.AuthUser;
+import io.github.spring.libraryapi.model.Role;
 import io.github.spring.libraryapi.service.AuthUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -35,7 +36,7 @@ public class AuthUserController {
     )
     public void save(@RequestBody @Valid AuthUserRequestDTO authUserRequestDTO) {
         AuthUser user = mapper.toEntity(authUserRequestDTO);
-        user.setRoles(List.of("OPERATOR"));
+        user.setRoles(List.of(Role.READER));
         service.save(user);
     }
 }

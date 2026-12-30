@@ -1,6 +1,7 @@
 package io.github.spring.libraryapi.security;
 
 import io.github.spring.libraryapi.model.AuthUser;
+import io.github.spring.libraryapi.model.Role;
 import io.github.spring.libraryapi.service.AuthUserService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -59,7 +60,7 @@ public class SocialLoginSuccessHandler extends SavedRequestAwareAuthenticationSu
         authUser.setEmail(email);
         authUser.setLogin(uniqueLogin(handleEmail(email)));
         authUser.setPassword(randomPassword());
-        authUser.setRoles(List.of("OPERATOR"));
+        authUser.setRoles(List.of(Role.READER));
 
         return service.save(authUser);
     }

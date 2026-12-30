@@ -49,7 +49,7 @@ public class BookController extends GenericController {
     }
 
     @GetMapping("{id}")
-    @PreAuthorize("hasAnyRole('OPERATOR', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('READER', 'OPERATOR', 'MANAGER')")
     @Operation(summary = "Find", description = "Find the book by id.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Returns the found book."),
@@ -63,7 +63,7 @@ public class BookController extends GenericController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('OPERATOR', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('READER', 'OPERATOR', 'MANAGER')")
     @Operation(summary = "Search", description = "Search books by parameters.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Returns the found books."),

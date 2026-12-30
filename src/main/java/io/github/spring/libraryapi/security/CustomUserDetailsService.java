@@ -3,6 +3,7 @@ package io.github.spring.libraryapi.security;
 import io.github.spring.libraryapi.model.AuthUser;
 import io.github.spring.libraryapi.service.AuthUserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -24,7 +25,7 @@ public class CustomUserDetailsService implements UserDetailsService {
         return User.builder()
                 .username(user.getLogin())
                 .password(user.getPassword())
-                .roles(user.getRoles().toArray(new String[user.getRoles().size()]))
+                .authorities(user.getRoles().stream().map(role -> new SimpleGrantedAuthority(role.name())).toList())
                 .build();
     }
 }

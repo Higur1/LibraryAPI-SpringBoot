@@ -1,6 +1,7 @@
 package io.github.spring.libraryapi.security;
 
 import io.github.spring.libraryapi.model.AuthUser;
+import io.github.spring.libraryapi.model.Role;
 import io.github.spring.libraryapi.service.AuthUserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -37,7 +38,7 @@ class SocialLoginSuccessHandlerTest {
         AuthUser created = new AuthUser();
         created.setLogin("person");
         created.setEmail("person@mail.com");
-        created.setRoles(List.of("OPERATOR"));
+        created.setRoles(List.of(Role.READER));
         when(service.getByEmail("person@mail.com")).thenReturn(null);
         when(service.getByLogin("person")).thenReturn(null);
         when(service.save(any(AuthUser.class))).thenReturn(created);
@@ -60,7 +61,7 @@ class SocialLoginSuccessHandlerTest {
         ArgumentCaptor<AuthUser> captor = ArgumentCaptor.forClass(AuthUser.class);
         verify(service).save(captor.capture());
         assertTrue(captor.getValue().getPassword().length() >= 40);
-        assertEquals(List.of("OPERATOR"), captor.getValue().getRoles());
+        assertEquals(List.of(Role.READER), captor.getValue().getRoles());
         assertSame(created, SecurityContextHolder.getContext().getAuthentication().getPrincipal());
         assertEquals("person", SecurityContextHolder.getContext().getAuthentication().getName());
     }
@@ -73,7 +74,7 @@ class SocialLoginSuccessHandlerTest {
         AuthUser created = new AuthUser();
         created.setLogin("person2");
         created.setEmail("person@other.com");
-        created.setRoles(List.of("OPERATOR"));
+        created.setRoles(List.of(Role.READER));
         when(service.getByEmail("person@other.com")).thenReturn(null);
         when(service.getByLogin("person")).thenReturn(existing);
         when(service.getByLogin("person2")).thenReturn(null);

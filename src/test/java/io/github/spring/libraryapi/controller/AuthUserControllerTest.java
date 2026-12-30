@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.spring.libraryapi.dto.authUserDTO.AuthUserRequestDTO;
 import io.github.spring.libraryapi.mappers.AuthUserMapperImpl;
 import io.github.spring.libraryapi.model.AuthUser;
+import io.github.spring.libraryapi.model.Role;
 import io.github.spring.libraryapi.service.AuthUserService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -18,7 +19,7 @@ import static org.mockito.Mockito.verify;
 class AuthUserControllerTest {
 
     @Test
-    void publicRegistrationAlwaysCreatesOperatorEvenWhenBodyAsksForManager() throws Exception {
+    void publicRegistrationAlwaysCreatesReaderEvenWhenBodyAsksForManager() throws Exception {
         AuthUserService service = mock(AuthUserService.class);
         AuthUserController controller = new AuthUserController(service, new AuthUserMapperImpl());
         ObjectMapper objectMapper = new ObjectMapper()
@@ -32,6 +33,6 @@ class AuthUserControllerTest {
 
         ArgumentCaptor<AuthUser> captor = ArgumentCaptor.forClass(AuthUser.class);
         verify(service).save(captor.capture());
-        assertEquals(List.of("OPERATOR"), captor.getValue().getRoles());
+        assertEquals(List.of(Role.READER), captor.getValue().getRoles());
     }
 }
