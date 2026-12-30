@@ -78,7 +78,7 @@ class BookServiceTest {
         when(bookCopyRepository.existsByBookId(book.getId())).thenReturn(true);
 
         assertThrows(OperationNotAllowedException.class, () -> service.delete(book));
-        verify(repository, never()).delete(any());
+        verify(repository, never()).delete(any(Book.class));
     }
 
     @Test
