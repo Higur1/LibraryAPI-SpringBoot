@@ -1,7 +1,12 @@
 package io.github.spring.libraryapi.service;
 
+import io.github.spring.libraryapi.exceptions.OperationNotAllowedException;
+import io.github.spring.libraryapi.exceptions.ResourceNotFoundException;
+import io.github.spring.libraryapi.model.Author;
 import io.github.spring.libraryapi.model.Book;
 import io.github.spring.libraryapi.model.Genre;
+import io.github.spring.libraryapi.repository.AuthorRepository;
+import io.github.spring.libraryapi.repository.BookCopyRepository;
 import io.github.spring.libraryapi.repository.BookRepository;
 import io.github.spring.libraryapi.security.SecurityService;
 import io.github.spring.libraryapi.validator.BookValidator;
@@ -21,10 +26,13 @@ import static io.github.spring.libraryapi.specs.BookSpecification.*;
 @RequiredArgsConstructor
 public class BookService {
     private final BookRepository repository;
+    private final AuthorRepository authorRepository;
+    private final BookCopyRepository bookCopyRepository;
     private final BookValidator validator;
     private final SecurityService securityService;
 
-    public void save(Book book) {
+    public void save(Book book, UUID authorId) {
+        book.setAuthor(findAuthor(authorId));
         validator.validate(book);
 
         book.setAuthUser(securityService.getUserLogged());
@@ -37,6 +45,9 @@ public class BookService {
     }
 
     public void delete(Book book) {
+        if (bookCopyRepository.existsByBookId(book.getId())) {
+            throw new OperationNotAllowedException("Is not allowed to delete a book that has copies");
+        }
         repository.delete(book);
     }
 
@@ -73,11 +84,17 @@ public class BookService {
         return repository.findAll(specification, pageable);
     }
 
-    public void update(Book book) {
+    public void update(Book book, UUID authorId) {
         if (book.getId() == null) {
             throw new IllegalArgumentException("To update, the book must already be registered.");
         }
+        book.setAuthor(findAuthor(authorId));
         validator.validate(book);
         repository.save(book);
+    }
+
+    private Author findAuthor(UUID authorId) {
+        return authorRepository.findById(authorId)
+                .orElseThrow(() -> new ResourceNotFoundException("Author not found"));
     }
 }

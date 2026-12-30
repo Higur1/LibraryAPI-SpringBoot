@@ -3,6 +3,7 @@ package io.github.spring.libraryapi.common;
 import io.github.spring.libraryapi.exceptions.DuplicateRecordException;
 import io.github.spring.libraryapi.exceptions.InvalidFieldException;
 import io.github.spring.libraryapi.exceptions.OperationNotAllowedException;
+import io.github.spring.libraryapi.exceptions.ResourceNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -57,6 +58,12 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ResponseError handleOperationNotAllowedException(OperationNotAllowedException e) {
         return ResponseError.genericResponse(e.getMessage());
+    }
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ResponseError handleResourceNotFoundException(ResourceNotFoundException e) {
+        return new ResponseError(HttpStatus.NOT_FOUND.value(), e.getMessage(), List.of());
     }
 
     @ExceptionHandler(InvalidFieldException.class)
